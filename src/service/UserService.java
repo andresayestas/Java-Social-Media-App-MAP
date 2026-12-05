@@ -9,7 +9,12 @@ import repository.Repository;
 import util.paging.Page;
 import util.paging.Pageable;
 import validators.ValidationException;
+import util.observer.ChangeEventType;
+import util.observer.Observer;
+import util.observer.UserChangeEvent;
+import util.observer.Observable;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
@@ -18,10 +23,11 @@ import java.util.stream.StreamSupport;
 /**
  - Service handling business logic for users
  */
-public class UserService {
+public class UserService implements Observable<UserChangeEvent> {
 
     private final Repository<Long, User> userRepository;
     private final Repository<Tuple<Long, Long>, Friendship> friendshipRepository;
+    private final List<Observer<? super UserChangeEvent>> observers = new ArrayList<>();
 
     /**
      - creates a user service with user and friendship repositories
@@ -47,6 +53,7 @@ public class UserService {
             throw new ValidationException("Exista deja un user cu id asta");
         });
 
+        notifyObservers(new UserChangeEvent(ChangeEventType.ADD, newUser));
         return newUser;
     }
 
@@ -88,7 +95,7 @@ public class UserService {
      - @throws ValidationException if user is not found
      */
     public void deleteUser(Long id) throws ValidationException {
-        userRepository.delete(id)
+        User deletedUser = userRepository.delete(id)
                 .orElseThrow(() -> new ValidationException("Nu s-a gasit niciun user cu id-ul acesta"));
 
         List<Tuple<Long, Long>> friendshipIdsToDelete = StreamSupport.stream(friendshipRepository.findAll().spliterator(), false)
@@ -97,6 +104,7 @@ public class UserService {
                 .collect(Collectors.toList());
 
         friendshipIdsToDelete.forEach(friendshipRepository::delete);
+        notifyObservers(new UserChangeEvent(ChangeEventType.DELETE, deletedUser));
     }
 
     /**
@@ -113,6 +121,8 @@ public class UserService {
         userRepository.update(updatedUser).ifPresent(r -> {
             throw new ValidationException("Nu s-a putut actualiza, userul cu id-ul " + id + " nu exista");
         });
+
+        notifyObservers(new UserChangeEvent(ChangeEventType.UPDATE, updatedUser));
     }
 
     /**
@@ -136,4 +146,18 @@ public class UserService {
         return userRepository.findAll(byFirstName.and(byPrefix));
     }
 
+    @Override
+    public void addObserver(Observer<? super UserChangeEvent> observer) {
+        observers.add(observer);
+    }
+
+    @Override
+    public void removeObserver(Observer<? super UserChangeEvent> observer) {
+        observers.remove(observer);
+    }
+
+    @Override
+    public void notifyObservers(UserChangeEvent event){
+        observers.forEach(observer -> observer.update(event));
+    }
 }

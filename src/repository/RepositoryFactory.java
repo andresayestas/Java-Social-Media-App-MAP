@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Properties;
 import java.util.function.Function;
+import domain.CererePrietenie;
 
 /**
  - Factory class that creates repositories based on configuration
@@ -18,6 +19,7 @@ public class RepositoryFactory {
     private final Properties config;
     private final Map<RepositoryType, Function<Validator<User>, Repository<Long, User>>> userCreators = new HashMap<>();
     private final Map<RepositoryType, Function<Validator<Friendship>, Repository<Tuple<Long, Long>, Friendship>>> friendshipCreators = new HashMap<>();
+    private final Map<RepositoryType, Function<Validator<CererePrietenie>, Repository<Long, CererePrietenie>>> cerereCreators = new HashMap<>();
 
     /**
      - creates a repository factory with the given properties
@@ -41,6 +43,14 @@ public class RepositoryFactory {
         friendshipCreators.put(RepositoryType.MEMORY, InMemoryRepository::new);
         friendshipCreators.put(RepositoryType.FILE, val -> new FriendshipFileRepository(val, config.getProperty("file.prietenii")));
         friendshipCreators.put(RepositoryType.DATABASE, val -> new FriendshipDbRepository(
+                val,
+                config.getProperty("db.url"),
+                config.getProperty("db.user"),
+                config.getProperty("db.password")
+        ));
+
+        cerereCreators.put(RepositoryType.MEMORY, InMemoryRepository::new);
+        cerereCreators.put(RepositoryType.DATABASE, val -> new CererePrietenieDbRepository(
                 val,
                 config.getProperty("db.url"),
                 config.getProperty("db.user"),
@@ -104,6 +114,19 @@ public class RepositoryFactory {
             return (FriendshipDbRepository) repo;
         }
         throw new UnsupportedOperationException("Pagination is only supported for DATABASE repository");
+    }
+
+    /**
+     * creates a repository for friend requests
+     * @param validator the validator for friend requests
+     * @return the friend request repository
+     * @throws IllegalArgumentException if repository type is unknown
+     */
+    public Repository<Long, CererePrietenie> createCererePrietenieRepository(Validator<CererePrietenie> validator) {
+        RepositoryType type = getRepositoryType();
+        return Optional.ofNullable(cerereCreators.get(type))
+                .orElseThrow(() -> new IllegalArgumentException("Unknown repository type: " + type))
+                .apply(validator);
     }
 
     private RepositoryType getRepositoryType() {

@@ -8,16 +8,23 @@ import repository.Repository;
 import util.paging.Page;
 import util.paging.Pageable;
 import validators.ValidationException;
+import util.observer.ChangeEventType;
+import util.observer.FriendshipChangeEvent;
+import util.observer.Observable;
+import util.observer.Observer;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.stream.StreamSupport;
 
 /**
  - Service handling business logic for friendships
  */
-public class FriendshipService {
+public class FriendshipService implements Observable<FriendshipChangeEvent> {
 
     private final Repository<Tuple<Long, Long>, Friendship> friendshipRepository;
     private final Repository<Long, User> userRepository;
+    private final List<Observer<? super FriendshipChangeEvent>> observers = new ArrayList<>();
 
     /**
      - creates a friendship service with friendship and user repositories
@@ -59,6 +66,8 @@ public class FriendshipService {
         friendshipRepository.save(newFriendship).ifPresent(r -> {
             throw new ValidationException("Error cand se a incerca sa stocheaza prietenie");
         });
+
+        notifyObservers(new FriendshipChangeEvent(ChangeEventType.ADD, newFriendship));
     }
 
     /**
@@ -111,7 +120,24 @@ public class FriendshipService {
             throw new IllegalArgumentException("Id-ul nu poate fi nul");
         }
         Tuple<Long, Long> id = new Tuple<>(Math.min(idUser1, idUser2), Math.max(idUser1, idUser2));
-        friendshipRepository.delete(id)
+        Friendship deletedFriendship = friendshipRepository.delete(id)
                 .orElseThrow(() -> new ValidationException("Nu s-a gasit nicio prietenie intre acesti utilizatori"));
+
+        notifyObservers(new FriendshipChangeEvent(ChangeEventType.DELETE, deletedFriendship));
+    }
+
+    @Override
+    public void addObserver(Observer<? super FriendshipChangeEvent> observer){
+        observers.add(observer);
+    }
+
+    @Override
+    public void removeObserver(Observer<? super FriendshipChangeEvent> observer){
+        observers.remove(observer);
+    }
+
+    @Override
+    public void notifyObservers(FriendshipChangeEvent event) {
+        observers.forEach(observer -> observer.update(event));
     }
 }
