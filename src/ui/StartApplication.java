@@ -10,10 +10,7 @@ import javafx.scene.Scene;
 import javafx.stage.Stage;
 import repository.Repository;
 import repository.RepositoryFactory;
-import service.CererePrietenieService;
-import service.CommunityService;
-import service.FriendshipService;
-import service.UserService;
+import service.*;
 import validators.CererePrietenieValidator;
 import validators.FriendshipValidator;
 import validators.UserValidator;
@@ -33,6 +30,7 @@ public class StartApplication extends Application {
     private FriendshipService friendshipService;
     private CommunityService communityService;
     private CererePrietenieService cererePrietenieService;
+    private RaportService raportService;
     private int pageSize;
 
     /**
@@ -66,6 +64,8 @@ public class StartApplication extends Application {
                 friendshipService
         );
 
+        this.raportService = new RaportService(userRepository, friendshipRepository, cerereRepository);
+
         this.pageSize = Integer.parseInt(config.getProperty("page.size", "3").trim());
         if (this.pageSize <= 0) {
             throw new IllegalArgumentException("Page size must be greater than zero");
@@ -84,7 +84,7 @@ public class StartApplication extends Application {
         Scene scene = new Scene(loader.load());
 
         MainController controller = loader.getController();
-        controller.setServices(userService, friendshipService, cererePrietenieService, pageSize);
+        controller.setServices(userService, friendshipService, cererePrietenieService, raportService, pageSize);
 
         primaryStage.setTitle("Social Network");
         primaryStage.setMinWidth(950);

@@ -18,6 +18,11 @@ javafx {
 
 dependencies {
     implementation 'org.postgresql:postgresql:42.7.7'
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+    testImplementation 'org.mockito:mockito-core:5.14.2'
+    testImplementation 'org.mockito:mockito-junit-jupiter:5.14.2'
+
 }
 
 sourceSets {
@@ -25,12 +30,19 @@ sourceSets {
         java {
             srcDirs = ['src']
             exclude 'Main.java'
+            exclude 'test/**'
         }
         resources {
             srcDirs = ['src']
             exclude '**/*.java'
+            exclude 'test/**'
         }
     }
+}
+
+test {
+    useJUnitPlatform()
+    jvmArgs '-XX:+EnableDynamicAgentLoading'
 }
 
 application {

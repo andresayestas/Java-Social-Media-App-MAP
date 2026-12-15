@@ -229,4 +229,34 @@ public class CererePrietenieDbRepository implements Repository<Long, CererePriet
         }
         return new RepositoryException("Eroare la baza de date (" + operation + "): " + e.getMessage(), e);
     }
+
+    /**
+     * Checks whether a PENDING friend request already exists between two users in either direction.
+     *
+     * @param user1Id the first user's ID
+     * @param user2Id the second user's ID
+     * @return {@code true} if a pending request exists, {@code false} otherwise
+     */
+    public boolean existsPendingBetween(Long user1Id, Long user2Id) {
+        String sql = "SELECT 1 FROM friend_requests " +
+                "WHERE status = 'PENDING' " +
+                "AND ((from_id = ? AND to_id = ?) OR (from_id = ? AND to_id = ?)) " +
+                "LIMIT 1";
+
+        try (Connection connection = DriverManager.getConnection(url, username, password);
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+
+            statement.setLong(1, user1Id);
+            statement.setLong(2, user2Id);
+            statement.setLong(3, user2Id);
+            statement.setLong(4, user1Id);
+
+            try (ResultSet resultSet = statement.executeQuery()) {
+                return resultSet.next();
+            }
+        } catch (SQLException e) {
+            throw handleSqlException("existsPendingBetween", e);
+        }
+    }
+
 }

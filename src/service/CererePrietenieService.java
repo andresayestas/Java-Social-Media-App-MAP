@@ -5,6 +5,7 @@ import domain.Friendship;
 import domain.StatusCerere;
 import domain.Tuple;
 import domain.User;
+import repository.CererePrietenieDbRepository;
 import repository.Repository;
 import util.observer.CererePrietenieChangeEvent;
 import util.observer.ChangeEventType;
@@ -71,23 +72,16 @@ public class CererePrietenieService implements Observable<CererePrietenieChangeE
         User toUser = userRepository.findOne(toUserId)
                 .orElseThrow(() -> new ValidationException("Utilizatorul destinatar nu exista"));
 
-        boolean alreadyFriends = StreamSupport.stream(friendshipRepository.findAll().spliterator(), false)
-                .anyMatch(f -> {
-                    Long u1 = f.getFirstFriend().getId();
-                    Long u2 = f.getSecondFriend().getId();
-                    return (u1.equals(fromUserId) && u2.equals(toUserId))
-                            || (u1.equals(toUserId) && u2.equals(fromUserId));
-                });
-        if (alreadyFriends) {
+        Tuple<Long, Long> friendshipId = new Tuple<>(
+                Math.min(fromUserId, toUserId),
+                Math.max(fromUserId, toUserId)
+        );
+        if (friendshipRepository.findOne(friendshipId).isPresent()) {
             throw new ValidationException("Utilizatorii sunt deja prieteni");
         }
 
-        boolean pendingExists = StreamSupport.stream(cerereRepository.findAll().spliterator(), false)
-                .anyMatch(r -> r.getStatus() == StatusCerere.PENDING && (
-                        (r.getFrom().getId().equals(fromUserId) && r.getTo().getId().equals(toUserId))
-                                || (r.getFrom().getId().equals(toUserId) && r.getTo().getId().equals(fromUserId))
-                ));
-        if (pendingExists) {
+        if (cerereRepository instanceof CererePrietenieDbRepository dbRepo
+                && dbRepo.existsPendingBetween(fromUserId, toUserId)) {
             throw new ValidationException("Exista deja o cerere de prietenie in asteptare intre acesti utilizatori");
         }
 

@@ -21,6 +21,7 @@ import javafx.util.StringConverter;
 import repository.RepositoryException;
 import service.CererePrietenieService;
 import service.FriendshipService;
+import service.RaportService;
 import service.UserService;
 import util.observer.CererePrietenieChangeEvent;
 import util.observer.Event;
@@ -76,6 +77,7 @@ public class MainController implements Observer<Event> {
     private UserService userService;
     private FriendshipService friendshipService;
     private CererePrietenieService cererePrietenieService;
+    private RaportService raportService;
 
     private int pageSize = 3;
     private int usersCurrentPage = 0;
@@ -129,13 +131,15 @@ public class MainController implements Observer<Event> {
      * @param userService the user service
      * @param friendshipService the friendship service
      * @param cererePrietenieService the friend request service
+     * @param raportService
      * @param pageSize number of items per page
      */
     public void setServices(UserService userService, FriendshipService friendshipService,
-                            CererePrietenieService cererePrietenieService, int pageSize) {
+                            CererePrietenieService cererePrietenieService, RaportService raportService, int pageSize) {
         this.userService = userService;
         this.friendshipService = friendshipService;
         this.cererePrietenieService = cererePrietenieService;
+        this.raportService = raportService;
         this.pageSize = pageSize;
 
         this.userService.addObserver(this);
@@ -366,6 +370,28 @@ public class MainController implements Observer<Event> {
                     "Cererea catre " + recipient.getFirstName() + " " + recipient.getLastName() + " a fost trimisa.");
         } catch (ValidationException | RepositoryException | IllegalArgumentException e) {
             MessageAlert.showErrorMessage(getStage(), e.getMessage());
+        }
+    }
+
+    /**
+     * Opens the modal reports and statistics window for the currently selected user. //
+     */
+    @FXML
+    private void handleOpenReports() {
+        try {
+            FXMLLoader loader = new FXMLLoader(StartApplication.class.getResource("/resources/ui/rapoarte-view.fxml"));
+            Stage dialogStage = new Stage();
+            dialogStage.setTitle("Rapoarte si Statistici");
+            dialogStage.initModality(Modality.WINDOW_MODAL);
+            dialogStage.initOwner(getStage());
+            dialogStage.setScene(new Scene(loader.load()));
+
+            RapoarteController controller = loader.getController();
+            User selectedUser = usersTable.getSelectionModel().getSelectedItem();
+            controller.setService(raportService, dialogStage, selectedUser);
+            dialogStage.showAndWait();
+        } catch (IOException e) {
+            MessageAlert.showErrorMessage(getStage(), "Nu s-a putut deschide fereastra de rapoarte: " + e.getMessage());
         }
     }
 
